@@ -1,0 +1,65 @@
+# DrainGuard AI - project notes (keep this file updated after EVERY change)
+
+Arduino Uno project on a full-size breadboard. Goal: build/verify the wiring, then run code.
+
+## Rules for Claude
+- After any change to the wiring, diagram or code, update this file (Layout, Pinout and Change log).
+- When editing the diagram, change only what the user asks; keep everything else identical.
+- Diagram files: `drainguard_big_breadboard.svg` (+ `.jpg` copy). `*_old.svg` is the backup. `code/tools/gen_breadboard_svg.py` regenerates it (paths inside point to the old scratchpad - fix `open(...)` path before use).
+- Do not claim a hole is verified from blurry photos; say what could not be confirmed.
+
+## How the diagram maps to the real board
+Photos show the board vertical (rows 1-63 top to bottom). The SVG is horizontal: photo row N = column N in the SVG (1 left, 63 right).
+Holes are named letter+number (e.g. `j62`). Holes a-e of one number are joined; f-j of one number are joined. Use the rails next to a-e; the LCD covers the other rails.
+
+## Layout (current, user confirmed wired)
+- LCD1602 in row j: pin n at column 63-n (pin 1 VSS = j62 ... pin 16 K = j47)
+- HC-SR04 pins: e5 GND, e6 ECHO, e7 TRIG, e8 VCC (wires in row a)
+- LEDs (220 ohm in row a, Arduino wire in row b): red c13/c14 (a9-a13), yellow c19/c20 (a15-a19), green c25/c26 (a21-a25); GND wires b14, b20, b26
+- Active buzzer: + c31, - c34 (a31 -> D8, a34 -> GND)
+- 10K pot (B103): pin1 f27, pin2 wiper j28, pin3 f29. g27 -> 5V, g29 -> GND, wiper jumper f28 -> f60 (LCD V0)
+
+## Pinout
+| Part | Arduino |
+|---|---|
+| LCD RS / E | D12 / D11 |
+| LCD D4 / D5 / D6 / D7 | D5 / D4 / D3 / D2 |
+| LCD VSS, RW, K | GND |
+| LCD VDD, A | 5V |
+| LCD V0 | pot wiper |
+| HC-SR04 TRIG / ECHO | D9 / D10 |
+| Buzzer + | D8 |
+| LED red / yellow / green | D13 / D6 / D7 |
+
+## Code
+- `code/drainguard_selftest/drainguard_selftest.ino` - checks the parts: LCD text, each LED, buzzer, and the sensor (reports OK/FAIL by itself); then live distance mode. LCD/LEDs/buzzer/pot are confirmed by looking/listening; only the sensor is verified electrically. Needs the built-in `LiquidCrystal` library. Serial Monitor 9600 baud.
+
+## Platform (E:\GTA6\drainguard-platform)
+Live flood-monitoring system for the demo. See its README.md for run/deploy steps.
+- `backend/` FastAPI + SQLAlchemy (MySQL on the VPS, SQLite for local dev). `app/analytics.py` = level, Manning flow, spike filter, damped Theil-Sen forecast with range, risk score. `service.py` = ingest + alert engine. `simulator.py` = demo scenarios (calm / storm / flash). `notify.py` = Telegram / email / WhatsApp (CallMeBot). `weather.py` = Open-Meteo rain outlook. Tests: `python -m pytest backend/tests`.
+- `frontend/` Next.js 15 + Recharts. One public page (single site). `/api/*` is proxied to the backend (BACKEND_URL).
+- `bridge/bridge.py` laptop script: reads Arduino serial lines `D,23.4` and POSTs them to `/api/ingest` with header `X-Device-Key`.
+- `code/drainguard_firmware/` Arduino sketch that prints `D,<cm>` every ~2 s (LCD/LEDs/buzzer bands match dashboard thresholds).
+- Deploy: `docker-compose.yml` (mysql, backend, frontend, caddy HTTPS) + `.env.example`.
+- Demo site config (editable in the dashboard): sensor 40 cm above channel bottom, channel 30 cm wide; watch 10 / warning 18 / danger 25 cm of water. Default site "Taman Demo Drain 01, Petaling Jaya" (user may pick another name).
+- Open questions/decisions: how to derive flow for the real site (options A-D discussed: level only / level + channel shape (current) / + rain (current) / two sensors); WhatsApp is the free CallMeBot test gateway, not the official API.
+
+## Status and how to run (updated 2026-12-05)
+- Real device only (no mock data). Arduino on COM13 runs `code/drainguard_firmware`; bridge: `cd drainguard-platform/bridge && python bridge.py --port COM13 --server http://localhost:3000 --key demo-key --device DG-01` (Arduino Serial Monitor must be closed).
+- Start API: `cd drainguard-platform/backend && python -m uvicorn app.main:app --port 8000`. Start dashboard: `cd drainguard-platform/frontend && npm run build && npm run start` (http://localhost:3000).
+- Secrets live in `drainguard-platform/backend/.env` (never print or commit). Email works. Telegram needs the numeric chat id (user must press Start on the bot, then read getUpdates). WhatsApp not set up.
+- Sensor quality: readings beyond the channel bottom are faults. Use Tools -> "Set sensor height from current reading" after mounting the sensor for real, then set watch/warning/danger from the real tray depth. Do not calibrate to a ceiling just to raise the quality number.
+- Memory notes for Claude are in the user's Claude memory folder (drainguard-platform, user-working-style).
+
+## Change log
+- 2026-12-05: Diagram redrawn from user photos 1-3 (LCD j47-j62, sensor e5-e8, LEDs). Added full wiring list.
+- 2026-12-05: Pot moved out from under the LCD to f27/j28/f29; V0 jumper f28 -> f60.
+- 2026-12-05: User built everything and sent 10 verification photos; looks consistent, individual holes not verifiable.
+- 2026-12-05: Added CLAUDE.md and `code/drainguard_selftest`.
+- 2026-12-05: Built DrainGuard platform (backend, frontend, bridge, firmware, Docker deploy). Fixed during testing: UTC/local time bug in readings endpoint, spike-filter lock-up after genuine step changes, forecast now capped at channel height and levels off on recession, primary device chosen deterministically.
+- 2026-12-05: Switched to real device data (simulator data deleted). Added smoothing (median + easing), below-bottom fault flag, signal explanations, calibrate button, history recompute on sensor-height change, .env loader (accepts SMTP_PASS/MAIL_FROM). Email test OK; Telegram waiting on chat id; sensor currently reads ~222 cm (not yet mounted over the real tray).
+- 2026-12-05: Added protection against objects in front of the sensor (not water): (1) plausibility gate - a reading that moves faster than `max_rise_cm_min` (default 12 cm/min, editable in Tools) from the last trusted reading is flagged `obstruction` and ignored; the allowance grows with time so a real change is accepted later; (2) alerts need the level to stay high for 20 s (PERSIST_S) and forecast alerts need a sustained rise; (3) dashboard says "Possible object in front of the sensor" and raises an info-level device alert (no message sent). Tests: `python -m pytest backend/tests` (14 pass; uses a throwaway DB and never sends real notifications). Hardware advice given: shield/tube so the sensor only sees the water; second sensor or float switch for real deployments.
+- 2026-12-06: Object protection is now an ON/OFF setting in Tools (`object_guard`, default OFF) because the demo pitch is only 3 min and the user must pour water fast. Off = no speed-limit gate and alerts react within ~6 s; On = gate (`max_rise_cm_min`) + 20 s persistence. Demo container: 29 x 23 cm, 21 cm deep, sensor above it; suggested watch/warning/danger water depths 7/10/13 cm (about 0.67 L per cm), calibrate with the container empty first.
+- 2026-12-06: Real container set up: sensor 21 cm above empty bottom (mount_height 21), channel width 23, thresholds 7/10/13 cm, object_guard off. Sensor was reading a steady ~15.8 cm to the water (~5 cm of water). Firmware changed: LEDs/buzzer now follow the dashboard state sent by the bridge (`S,0..3`, ingest response includes `state`), local fallback bands 14/11/8 cm distance, buzzer only chirps (150 ms per cycle) in danger, `M,1` mutes. User must re-upload `code/drainguard_firmware` (bridge must be stopped first to free COM13), then restart the bridge.
+- 2026-12-06: Faster updates. Firmware samples every 250 ms (4/s, was ~2 s), LCD rewritten without clear() (no flicker), buzzer chirp ~every 1.5 s in danger; bridge drops serial backlog; dashboard polls overview 1 s, readings 1.5 s (10 s for 6h/24h), forecast 2.5 s; gauge animation 0.6 s. Backend overview now uses 20-min window + SQL aggregates for 24 h stats (stays fast at high sample rates). Needs firmware re-upload; bridge must be stopped during upload.
+- 2026-12-06: Buzzer changed to a STEADY tone while state is danger (user did not want short chirps); still silent in other states. Needs firmware re-upload.

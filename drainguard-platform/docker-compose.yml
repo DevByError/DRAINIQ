@@ -1,0 +1,61 @@
+# DrainGuard AI - one command deployment:   docker compose up -d --build
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: drainguard
+      MYSQL_USER: drainguard
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    volumes: [dbdata:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: mysql+pymysql://drainguard:${MYSQL_PASSWORD}@db:3306/drainguard
+      DEVICE_KEY: ${DEVICE_KEY:?set DEVICE_KEY in .env}
+      PUBLIC_URL: https://${DOMAIN}
+      SITE_NAME: ${SITE_NAME:-Taman Demo Drain 01}
+      SITE_REGION: ${SITE_REGION:-Petaling Jaya, Selangor}
+      SITE_LAT: ${SITE_LAT:-3.1073}
+      SITE_LON: ${SITE_LON:-101.6067}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      WHATSAPP_PHONE: ${WHATSAPP_PHONE:-}
+      WHATSAPP_APIKEY: ${WHATSAPP_APIKEY:-}
+
+  frontend:
+    build:
+      context: ./frontend
+      args: { BACKEND_URL: "http://backend:8000" }
+    restart: unless-stopped
+    depends_on: [backend]
+
+  caddy:                      # automatic HTTPS (Let's Encrypt) for ${DOMAIN}
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [frontend]
+
+volumes:
+  dbdata:
+  caddydata:
