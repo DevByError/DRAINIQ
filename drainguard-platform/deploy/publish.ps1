@@ -1,10 +1,11 @@
 # Commits the current work, removes Claude co-author lines from the history, and pushes.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File drainguard-platform\deploy\publish.ps1
+param([string]$Message = "Update DrainGuard")
 Set-Location (git rev-parse --show-toplevel)
 $staged = git status --porcelain | Select-String -Pattern '(^|/)\.env$|\.db$'
 if ($staged) { Write-Host "STOP: a .env or .db file would be committed:" $staged; exit 1 }
 git add -A
-git commit -q -m "Restyle dashboard and let Docker deploy share a VPS safely"
+git commit -q -m $Message
 git branch -f backup-before-cleanup
 $env:FILTER_BRANCH_SQUELCH_WARNING = "1"
 git filter-branch -f --msg-filter "sed -e '/^Co-Authored-By: *Claude/Id' -e '/^Claude-Session:/Id' -e '/Generated with .*Claude/Id' | git stripspace" main
