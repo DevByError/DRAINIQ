@@ -1,4 +1,8 @@
 # DrainGuard AI - one command deployment:   docker compose up -d --build
+# Shares a VPS safely: own project name, no host ports except the dashboard on
+# 127.0.0.1:${WEB_PORT}. Put the host's existing web server (HTTPS) in front of it.
+# Only with a free 80/443 and a domain: docker compose --profile https up -d --build
+name: drainguard
 services:
   db:
     image: mysql:8.4
@@ -22,7 +26,7 @@ services:
     environment:
       DATABASE_URL: mysql+pymysql://drainguard:${MYSQL_PASSWORD}@db:3306/drainguard
       DEVICE_KEY: ${DEVICE_KEY:?set DEVICE_KEY in .env}
-      PUBLIC_URL: https://${DOMAIN}
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN}}
       SITE_NAME: ${SITE_NAME:-Taman Demo Drain 01}
       SITE_REGION: ${SITE_REGION:-Petaling Jaya, Selangor}
       SITE_LAT: ${SITE_LAT:-3.1073}
@@ -44,9 +48,11 @@ services:
       args: { BACKEND_URL: "http://backend:8000" }
     restart: unless-stopped
     depends_on: [backend]
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:3000"]
 
-  caddy:                      # automatic HTTPS (Let's Encrypt) for ${DOMAIN}
+  caddy:                      # optional automatic HTTPS (Let's Encrypt) for ${DOMAIN}; needs free ports 80/443
     image: caddy:2
+    profiles: ["https"]
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment:

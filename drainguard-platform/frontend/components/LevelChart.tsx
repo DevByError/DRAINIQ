@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Area, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Forecast, ReadingPoint, Site, fmtTime } from "@/lib/api";
+import { FadeGradient, TipBox, TipRow, activeDot, axisProps, gridProps, lineCursor, palette } from "@/lib/theme";
 
 const RANGES: { key: string; label: string; min: number }[] = [
   { key: "5m", label: "5 min", min: 5 },
@@ -17,16 +18,15 @@ function Tip({ active, payload, label }: { active?: boolean; payload?: { payload
   if (!active || !payload?.length || label === undefined) return null;
   const r = payload[0].payload;
   return (
-    <div style={{ background: "var(--ink)", color: "#fff", padding: "8px 11px", borderRadius: 4, fontSize: 12.5, lineHeight: 1.5 }}>
-      <div style={{ opacity: 0.7 }}>{fmtTime(label)}</div>
-      {r.level !== undefined && <div>Water level <b>{r.level.toFixed(1)} cm</b></div>}
+    <TipBox title={fmtTime(label)}>
+      {r.level !== undefined && <TipRow color={palette.slate}>Water level <b>{r.level.toFixed(1)} cm</b></TipRow>}
       {r.fc !== undefined && (
-        <div style={{ color: "#c9c1ff" }}>
+        <TipRow color={palette.peri} dashed>
           Forecast <b>{r.fc.toFixed(1)} cm</b>
-          {r.band && <span style={{ opacity: 0.8 }}> (likely {r.band[0].toFixed(1)}–{r.band[1].toFixed(1)})</span>}
-        </div>
+          {r.band && <span style={{ color: "var(--text-2)" }}> (likely {r.band[0].toFixed(1)}–{r.band[1].toFixed(1)})</span>}
+        </TipRow>
       )}
-    </div>
+    </TipBox>
   );
 }
 
@@ -65,7 +65,7 @@ export default function LevelChart({
         <h2>Water level over time</h2>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {horizon > 0 && (
-            <label style={{ display: "inline-flex", gap: 6, alignItems: "center", color: "var(--ink-2)", cursor: "pointer" }}>
+            <label className="check">
               <input type="checkbox" checked={showFc} onChange={(e) => setShowFc(e.target.checked)} /> Show forecast
             </label>
           )}
@@ -83,29 +83,26 @@ export default function LevelChart({
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 14, right: 74, bottom: 4, left: 4 }}>
               <defs>
-                <linearGradient id="lvl" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#0e7c9b" stopOpacity={0.32} />
-                  <stop offset="1" stopColor="#0e7c9b" stopOpacity={0.03} />
-                </linearGradient>
+                <FadeGradient id="lvl" color={palette.slate} />
               </defs>
-              <CartesianGrid stroke="#e4eae9" vertical={false} />
-              <XAxis dataKey="t" type="number" domain={[x0, x1]} scale="time" tickFormatter={(v) => fmtTime(v, rangeMin <= 30)} tick={{ fontSize: 12, fill: "#6f858d" }} tickLine={false} axisLine={{ stroke: "#d3dcdb" }} tickCount={7} />
-              <YAxis domain={[0, yMax]} ticks={Array.from({ length: yMax / 5 + 1 }, (_, i) => i * 5)} tick={{ fontSize: 12, fill: "#6f858d" }} tickLine={false} axisLine={false} width={34} unit="" />
-              <Tooltip content={<Tip />} cursor={{ stroke: "#0c2b33", strokeDasharray: "3 3" }} isAnimationActive={false} />
-              <ReferenceLine y={site.thr_danger_cm} stroke="var(--danger)" strokeWidth={1.5} label={{ value: `Danger ${site.thr_danger_cm}`, position: "right", fill: "#c4283b", fontSize: 12 }} />
-              <ReferenceLine y={site.thr_warning_cm} stroke="var(--warn)" strokeWidth={1.5} label={{ value: `Warning ${site.thr_warning_cm}`, position: "right", fill: "#d8601a", fontSize: 12 }} />
-              <ReferenceLine y={site.thr_watch_cm} stroke="var(--watch)" strokeWidth={1.5} label={{ value: `Watch ${site.thr_watch_cm}`, position: "right", fill: "#b8860b", fontSize: 12 }} />
-              {showFc && horizon > 0 && <ReferenceLine x={nowMs} stroke="#0c2b33" strokeDasharray="2 3" label={{ value: "Now", position: "insideTopLeft", fill: "#44606a", fontSize: 11 }} />}
-              <Area dataKey="band" stroke="none" fill="#6a5acd" fillOpacity={0.16} isAnimationActive={false} connectNulls />
-              <Area dataKey="level" type="monotone" stroke="#0e7c9b" strokeWidth={2} fill="url(#lvl)" dot={false} activeDot={{ r: 4, stroke: "#fbfcfc", strokeWidth: 2 }} isAnimationActive={false} connectNulls />
-              <Line dataKey="fc" type="monotone" stroke="#6a5acd" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={{ r: 4, stroke: "#fbfcfc", strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+              <CartesianGrid {...gridProps} />
+              <XAxis dataKey="t" type="number" domain={[x0, x1]} scale="time" tickFormatter={(v) => fmtTime(v, rangeMin <= 30)} {...axisProps} tickCount={7} tickMargin={8} />
+              <YAxis domain={[0, yMax]} ticks={Array.from({ length: yMax / 5 + 1 }, (_, i) => i * 5)} {...axisProps} width={34} unit="" />
+              <Tooltip content={<Tip />} cursor={lineCursor} isAnimationActive={false} />
+              <ReferenceLine y={site.thr_danger_cm} stroke="var(--danger-fill)" strokeWidth={1.25} strokeDasharray="4 4" label={{ value: `Danger ${site.thr_danger_cm}`, position: "right", fill: "#C9372C", fontSize: 12, fontWeight: 500 }} />
+              <ReferenceLine y={site.thr_warning_cm} stroke="var(--warn-fill)" strokeWidth={1.25} strokeDasharray="4 4" label={{ value: `Warning ${site.thr_warning_cm}`, position: "right", fill: "#B4541A", fontSize: 12, fontWeight: 500 }} />
+              <ReferenceLine y={site.thr_watch_cm} stroke="var(--watch-fill)" strokeWidth={1.25} strokeDasharray="4 4" label={{ value: `Watch ${site.thr_watch_cm}`, position: "right", fill: "#9A6200", fontSize: 12, fontWeight: 500 }} />
+              {showFc && horizon > 0 && <ReferenceLine x={nowMs} stroke="#9CA3AF" strokeDasharray="2 3" label={{ value: "Now", position: "insideTopLeft", fill: "#6B7280", fontSize: 12 }} />}
+              <Area dataKey="band" stroke="none" fill={palette.peri} fillOpacity={0.22} isAnimationActive={false} connectNulls />
+              <Area dataKey="level" type="monotone" stroke={palette.slate} strokeWidth={2} fill="url(#lvl)" dot={false} activeDot={activeDot(palette.slate)} isAnimationActive={false} connectNulls />
+              <Line dataKey="fc" type="monotone" stroke={palette.peri} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={activeDot(palette.peri)} isAnimationActive={false} connectNulls />
             </ComposedChart>
           </ResponsiveContainer>
         )}
       </div>
-      <div style={{ display: "flex", gap: 18, padding: "0 18px 14px", color: "var(--ink-2)", fontSize: 12.5, flexWrap: "wrap" }}>
-        <span><i style={{ display: "inline-block", width: 18, height: 3, background: "var(--water)", verticalAlign: "middle", marginRight: 6 }} />Measured level (cm)</span>
-        {showFc && horizon > 0 && <span><i style={{ display: "inline-block", width: 18, height: 0, borderTop: "3px dashed var(--forecast)", verticalAlign: "middle", marginRight: 6 }} />Forecast, with likely range</span>}
+      <div className="legend">
+        <span><i style={{ background: palette.slate }} />Measured level (cm)</span>
+        {showFc && horizon > 0 && <span><i className="dash" />Forecast, with likely range</span>}
       </div>
     </div>
   );

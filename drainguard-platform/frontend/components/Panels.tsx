@@ -2,8 +2,9 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  Alert, DeviceSummary, Forecast, Live, Rain, Signal, Site, State, STATE_COLOR, STATE_LABEL, ago, fmtTime, post, useNotify,
+  Alert, DeviceSummary, Forecast, Live, Rain, ReadingPoint, Signal, Site, State, STATE_COLOR, STATE_LABEL, ago, fmtTime, post, useNotify,
 } from "@/lib/api";
+import { Sparkline, TipBox, TipRow, axisProps, barCursor, gridProps, palette } from "@/lib/theme";
 import { mutate } from "swr";
 
 /* ------------------------------------------------------------- situation */
@@ -47,49 +48,54 @@ export function StateBadge({ state }: { state: State }) {
 }
 
 /* ------------------------------------------------------------------ KPIs */
-export function Kpis({ live, site, signal }: { live: Live | null; site: Site; signal?: Signal }) {
+export function Kpis({ live, site, signal, points = [] }: { live: Live | null; site: Site; signal?: Signal; points?: ReadingPoint[] }) {
   const v = (n: number | null | undefined, d = 1) => (n === null || n === undefined ? "–" : n.toFixed(d));
   const rate = live?.rise_rate_cm_min ?? 0;
   const arrow = rate >= 0.05 ? "↑" : rate <= -0.05 ? "↓" : "→";
   const parts = live?.risk_parts;
   const total = parts ? parts.level + parts.rise_rate + parts.eta + parts.rain : 0;
   const segs = parts ? [
-    { k: "Level", v: parts.level, c: "#0a5a72" }, { k: "Rise rate", v: parts.rise_rate, c: "#0e7c9b" },
-    { k: "Time to threshold", v: parts.eta, c: "#6a5acd" }, { k: "Rain outlook", v: parts.rain, c: "#86adbb" },
+    { k: "Level", v: parts.level, c: palette.slate }, { k: "Rise rate", v: parts.rise_rate, c: palette.amber },
+    { k: "Time to threshold", v: parts.eta, c: palette.peri }, { k: "Rain outlook", v: parts.rain, c: palette.gray },
   ] : [];
+  const spark = points.slice(-60).map((p) => p.level);
+  const dir = rate >= 0.05 ? "up" : rate <= -0.05 ? "down" : "flat";
   return (
     <div className="kpis">
       <div className="kpi">
         <div className="lbl">Water level</div>
-        <div className="val num">{v(live?.level_cm)}<small>cm</small></div>
+        <div className="row"><div className="val num">{v(live?.level_cm)}<small>cm</small></div><Sparkline data={spark} id="sp-level" /></div>
         <div className="sub">{live ? `${live.level_pct_of_danger.toFixed(0)}% of danger mark (${site.thr_danger_cm} cm)` : "No data yet"}</div>
       </div>
       <div className="kpi">
         <div className="lbl">Sensor distance</div>
-        <div className="val num">{v(live ? live.distance_cm : signal?.last_raw_cm)}<small>cm</small></div>
+        <div className="row"><div className="val num">{v(live ? live.distance_cm : signal?.last_raw_cm)}<small>cm</small></div></div>
         <div className="sub">{live ? `Highest in 24 h ${v(live.peak_distance_cm_24h)} · lowest ${v(live.min_distance_cm_24h)}` : signal?.last_raw_cm != null ? "Raw reading, not usable at the current sensor height" : "—"}</div>
       </div>
       <div className="kpi">
         <div className="lbl">Estimated flow</div>
-        <div className="val num">{v(live?.flow_lps)}<small>L/s</small></div>
+        <div className="row"><div className="val num">{v(live?.flow_lps)}<small>L/s</small></div></div>
         <div className="sub">From level and channel shape (Manning)</div>
       </div>
       <div className="kpi">
         <div className="lbl">Rate of change</div>
-        <div className="val num" style={{ color: rate >= 0.05 ? "var(--warn)" : undefined }}>{arrow} {Math.abs(rate).toFixed(2)}<small>cm/min</small></div>
-        <div className="sub">{live ? `${rate >= 0 ? "+" : "−"}${Math.abs(rate * 60).toFixed(0)} cm per hour · peak level 24 h ${v(live.peak_level_cm_24h)} cm` : "—"}</div>
+        <div className="row"><div className="val num" style={{ color: rate >= 0.05 ? "var(--warn)" : undefined }}>{arrow} {Math.abs(rate).toFixed(2)}<small>cm/min</small></div></div>
+        <div className="sub">
+          {live && <span className={`delta ${dir}`}>{dir === "up" ? "▲" : dir === "down" ? "▼" : "▬"} {rate >= 0 ? "+" : "−"}{Math.abs(rate * 60).toFixed(0)} cm/h</span>}
+          {live ? `peak level 24 h ${v(live.peak_level_cm_24h)} cm` : "—"}
+        </div>
       </div>
       <div className="kpi">
         <div className="lbl">Flood risk score</div>
-        <div className="val num" style={{ color: live ? (live.risk >= 70 ? "var(--danger)" : live.risk >= 45 ? "var(--warn)" : live.risk >= 25 ? "var(--watch)" : "var(--ok)") : undefined }}>
+        <div className="row"><div className="val num" style={{ color: live ? (live.risk >= 70 ? "var(--danger)" : live.risk >= 45 ? "var(--warn)" : live.risk >= 25 ? "var(--watch)" : "var(--ok)") : undefined }}>
           {live ? live.risk : "–"}<small>/ 100</small>
-        </div>
+        </div></div>
         {live && (
           <div className="bar-stack" title={segs.map((s) => `${s.k}: ${s.v}`).join("  ·  ")} role="img" aria-label={segs.map((s) => `${s.k} ${s.v}`).join(", ")}>
             {segs.map((s) => <i key={s.k} style={{ width: `${(s.v / Math.max(total, 1)) * 100}%`, background: s.c }} />)}
           </div>
         )}
-        <div className="sub" style={{ marginTop: 6 }}>{live ? "Level, rise rate, time-to-threshold, rain" : "—"}</div>
+        <div className="sub">{live ? "Level, rise rate, time-to-threshold, rain" : "—"}</div>
       </div>
     </div>
   );
@@ -136,7 +142,7 @@ export function ForecastPanel({ live, forecast, site }: { live: Live | null; for
                 return (
                   <div className="fc-cell" key={m}>
                     <small>In {m} min</small>
-                    <b className="num" style={{ color: STATE_COLOR[st] }}>{p.median.toFixed(1)} <span style={{ fontSize: 13, fontWeight: 500, color: "var(--ink-2)" }}>cm</span></b>
+                    <b className="num" style={{ color: STATE_COLOR[st] }}>{p.median.toFixed(1)} <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-2)", letterSpacing: 0 }}>cm</span></b>
                     <small>{p.low.toFixed(1)}–{p.high.toFixed(1)} · {STATE_LABEL[st]}</small>
                   </div>
                 );
@@ -164,22 +170,22 @@ export function RainPanel({ rain }: { rain: Rain | undefined }) {
           <div className="empty"><b>No rain forecast</b>The server could not reach the weather service. Level forecasts still work.</div>
         ) : (
           <>
-            <div style={{ display: "flex", gap: 26, marginBottom: 6 }}>
-              <div><div className="num" style={{ fontSize: 26, fontWeight: 650 }}>{rain.next3h_mm.toFixed(1)}<small style={{ fontSize: 13, color: "var(--ink-2)", marginLeft: 3 }}>mm</small></div><small style={{ color: "var(--ink-2)" }}>expected in 3 hours</small></div>
-              <div><div className="num" style={{ fontSize: 26, fontWeight: 650 }}>{Math.round(rain.next3h_max_prob)}<small style={{ fontSize: 13, color: "var(--ink-2)", marginLeft: 3 }}>%</small></div><small style={{ color: "var(--ink-2)" }}>highest chance of rain</small></div>
+            <div className="big-stats">
+              <div><div className="v num">{rain.next3h_mm.toFixed(1)}<small>mm</small></div><div className="l">expected in 3 hours</div></div>
+              <div><div className="v num">{Math.round(rain.next3h_max_prob)}<small>%</small></div><div className="l">highest chance of rain</div></div>
             </div>
-            <div style={{ height: 150 }}>
+            <div style={{ height: 170 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
-                  <CartesianGrid stroke="#e4eae9" vertical={false} />
-                  <XAxis dataKey="t" tickFormatter={(v) => fmtTime(v, false)} tick={{ fontSize: 11.5, fill: "#6f858d" }} tickLine={false} axisLine={{ stroke: "#d3dcdb" }} interval={1} />
-                  <YAxis tick={{ fontSize: 11.5, fill: "#6f858d" }} tickLine={false} axisLine={false} />
-                  <Tooltip cursor={{ fill: "#e4eae9" }} isAnimationActive={false}
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="t" tickFormatter={(v) => fmtTime(v, false)} {...axisProps} interval={1} tickMargin={6} />
+                  <YAxis {...axisProps} />
+                  <Tooltip cursor={barCursor} isAnimationActive={false}
                     content={({ active, payload }) => active && payload?.length ? (
-                      <div style={{ background: "var(--ink)", color: "#fff", padding: "7px 10px", borderRadius: 4, fontSize: 12.5 }}>
-                        {fmtTime(payload[0].payload.t, false)}<br /><b>{payload[0].payload.mm.toFixed(1)} mm</b> · {Math.round(payload[0].payload.prob)}% chance
-                      </div>) : null} />
-                  <Bar dataKey="mm" fill="#0e7c9b" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                      <TipBox title={fmtTime(payload[0].payload.t, false)}>
+                        <TipRow color={palette.amber}><b>{payload[0].payload.mm.toFixed(1)} mm</b> · {Math.round(payload[0].payload.prob)}% chance</TipRow>
+                      </TipBox>) : null} />
+                  <Bar dataKey="mm" fill={palette.amber} radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -206,11 +212,11 @@ export function DevicesPanel({ devices, selected, onSelect }: { devices: DeviceS
               {devices.map((d) => (
                 <tr key={d.id} className={`click ${selected === d.id ? "sel" : ""}`} onClick={() => onSelect(d.id)} tabIndex={0}
                   onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(d.id)} aria-selected={selected === d.id}>
-                  <td><b>{d.id}</b>{d.simulated && <span className="tag">simulated</span>}<br /><small style={{ color: "var(--ink-2)" }}>{d.kind}</small></td>
+                  <td><b>{d.id}</b>{d.simulated && <span className="tag">simulated</span>}<br /><small style={{ color: "var(--text-2)" }}>{d.kind}</small></td>
                   <td><span className={`chip ${d.status}`}><span className={`dot ${d.status === "online" ? "live" : d.status === "stale" ? "stale" : "off"}`} />{d.status === "online" ? "Online" : d.status === "stale" ? "Delayed" : "Offline"}</span></td>
                   <td className="r num" style={{ fontWeight: 650 }}>{d.level_cm !== null ? `${d.level_cm.toFixed(1)} cm` : "–"}</td>
                   <td><span style={{ color: STATE_COLOR[d.state], fontWeight: 600 }}>{STATE_LABEL[d.state]}</span></td>
-                  <td className="r">{d.health_pct}%<br /><small style={{ color: "var(--ink-2)" }}>{d.samples_last_5min} readings / 5 min</small></td>
+                  <td className="r"><span className="meter" aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, d.health_pct))}%`, background: d.health_pct >= 80 ? "var(--ok-fill)" : d.health_pct >= 50 ? "var(--watch-fill)" : "var(--danger-fill)" }} /></span><b className="num">{d.health_pct}%</b><br /><small style={{ color: "var(--text-2)" }}>{d.samples_last_5min} readings / 5 min</small></td>
                   <td>{ago(d.last_seen)}</td>
                 </tr>
               ))}
@@ -248,7 +254,7 @@ export function AlertsPanel({ alerts }: { alerts: Alert[] | undefined }) {
           {!a.active && <> · resolved {ago(a.resolved_at)}</>}
         </div>
       </div>
-      {a.active && !a.acknowledged ? <button className="btn small" onClick={() => ack(a.id)}>Acknowledge</button> : a.active ? <small style={{ color: "var(--ink-3)" }}>Acknowledged</small> : null}
+      {a.active && !a.acknowledged ? <button className="btn small" onClick={() => ack(a.id)}>Acknowledge</button> : a.active ? <small style={{ color: "var(--text-2)" }}>Acknowledged</small> : null}
     </div>
   );
   return (
@@ -257,9 +263,9 @@ export function AlertsPanel({ alerts }: { alerts: Alert[] | undefined }) {
       <div className="panel-b">
         {active.length === 0 && recent.length === 0 && <div className="empty"><b>No alerts</b>Alerts appear here, and go out by message, when a flood is forecast or a device fails.</div>}
         {active.map(item)}
-        {recent.length > 0 && <><div style={{ color: "var(--ink-2)", margin: "12px 0 0", fontWeight: 600 }}>Recently resolved</div>{recent.map(item)}</>}
-        <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ color: "var(--ink-2)" }}>Message channels:</span>
+        {recent.length > 0 && <><div className="section-label">Recently resolved</div>{recent.map(item)}</>}
+        <div className="channels">
+          <span style={{ color: "var(--text-2)", fontSize: 13 }}>Message channels:</span>
           {["telegram", "email", "whatsapp"].map((c) => (
             <span key={c} className={`chip ${ch?.[c] ? "online" : "stale"}`} style={{ textTransform: "capitalize" }}>{c} {ch?.[c] ? "ready" : "not set up"}</span>
           ))}

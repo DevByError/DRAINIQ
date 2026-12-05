@@ -30,10 +30,10 @@ export default function Gauge({ site, levelCm, distanceCm, state, forecast30, ri
     { cm: site.thr_watch_cm, label: "Watch", c: "var(--watch)" },
   ];
   const bands = [
-    { from: 0, to: site.thr_watch_cm, c: "#e3f3ea" },
-    { from: site.thr_watch_cm, to: site.thr_warning_cm, c: "#f7efd5" },
-    { from: site.thr_warning_cm, to: site.thr_danger_cm, c: "#fbe6d8" },
-    { from: site.thr_danger_cm, to: max, c: "#f8dde1" },
+    { from: 0, to: site.thr_watch_cm, c: "var(--ok-bg)" },
+    { from: site.thr_watch_cm, to: site.thr_warning_cm, c: "var(--watch-bg)" },
+    { from: site.thr_warning_cm, to: site.thr_danger_cm, c: "var(--warn-bg)" },
+    { from: site.thr_danger_cm, to: max, c: "var(--danger-bg)" },
   ];
   const wave = (w: number) => {
     let d = `M0 6`;
@@ -49,18 +49,18 @@ export default function Gauge({ site, levelCm, distanceCm, state, forecast30, ri
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={has ? `Water level ${levelCm!.toFixed(1)} centimetres, ${STATE_LABEL[state]}` : "No reading yet"} style={{ width: "100%", height: "auto" }}>
         <defs>
-          <clipPath id="tube"><rect x={tubeX} y={top} width={tubeW} height={bottom - top} rx="3" /></clipPath>
+          <clipPath id="tube"><rect x={tubeX} y={top} width={tubeW} height={bottom - top} rx="12" /></clipPath>
           <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2ba3c4" stopOpacity="0.95" />
-            <stop offset="1" stopColor="#0a5a72" stopOpacity="0.98" />
+            <stop offset="0" stopColor="#8E9CC9" stopOpacity="0.95" />
+            <stop offset="1" stopColor="#3E4A5B" stopOpacity="0.98" />
           </linearGradient>
         </defs>
 
         {/* sensor */}
-        <rect x={tubeX - 8} y="14" width={tubeW + 16} height="30" rx="3" fill="var(--ink)" />
-        <circle cx={tubeX + 14} cy="29" r="8" fill="none" stroke="#9fb7be" strokeWidth="2" />
-        <circle cx={tubeX + tubeW - 14} cy="29" r="8" fill="none" stroke="#9fb7be" strokeWidth="2" />
-        <rect x={tubeX + 10} y="44" width={tubeW - 20} height="8" fill="var(--ink)" />
+        <rect x={tubeX - 8} y="14" width={tubeW + 16} height="30" rx="8" fill="var(--c-slate)" />
+        <circle cx={tubeX + 14} cy="29" r="8" fill="none" stroke="#C9CED6" strokeWidth="2" />
+        <circle cx={tubeX + tubeW - 14} cy="29" r="8" fill="none" stroke="#C9CED6" strokeWidth="2" />
+        <rect x={tubeX + 10} y="44" width={tubeW - 20} height="8" rx="2" fill="var(--c-slate)" />
 
         {/* zones + tube */}
         <g clipPath="url(#tube)">
@@ -76,17 +76,17 @@ export default function Gauge({ site, levelCm, distanceCm, state, forecast30, ri
             </g>
           )}
         </g>
-        <rect x={tubeX} y={top} width={tubeW} height={bottom - top} rx="3" fill="none" stroke="var(--ink)" strokeWidth="2" />
+        <rect x={tubeX} y={top} width={tubeW} height={bottom - top} rx="12" fill="none" stroke="#D5D9E0" strokeWidth="1.5" />
 
         {/* sensor beam: distance from sensor to water */}
         {has && (
           <>
-            <line x1={tubeX + tubeW / 2} y1="52" x2={tubeX + tubeW / 2} y2={ySurface} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="4 4" />
-            <path d={`M${tubeX + tubeW / 2 - 5} ${ySurface - 8} L${tubeX + tubeW / 2} ${ySurface} L${tubeX + tubeW / 2 + 5} ${ySurface - 8}`} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
+            <line x1={tubeX + tubeW / 2} y1="52" x2={tubeX + tubeW / 2} y2={ySurface} stroke="var(--text-2)" strokeWidth="1.25" strokeDasharray="3 4" />
+            <path d={`M${tubeX + tubeW / 2 - 5} ${ySurface - 8} L${tubeX + tubeW / 2} ${ySurface} L${tubeX + tubeW / 2 + 5} ${ySurface - 8}`} fill="none" stroke="var(--text-2)" strokeWidth="1.25" />
           </>
         )}
         <text x={tubeX - 10} y="92" textAnchor="end" fontSize="12" fill="var(--ink-2)">Sensor reads</text>
-        <text x={tubeX - 10} y="116" textAnchor="end" fontSize="24" fontWeight="650" fill="var(--ink)" className="num">
+        <text x={tubeX - 10} y="116" textAnchor="end" fontSize="24" fontWeight="700" fill="var(--text)" className="num">
           {distanceCm !== null ? distanceCm.toFixed(1) : "–"}<tspan fontSize="13" fill="var(--ink-2)" dx="3">cm</tspan>
         </text>
         <text x={tubeX - 10} y="132" textAnchor="end" fontSize="12" fill="var(--ink-2)">down to the water</text>
@@ -94,11 +94,11 @@ export default function Gauge({ site, levelCm, distanceCm, state, forecast30, ri
         {/* alert marks */}
         {marks.map((m) => (
           <g key={m.label}>
-            <line x1={tubeX - 4} x2={tubeX + tubeW + 22} y1={yOf(m.cm)} y2={yOf(m.cm)} stroke={m.c} strokeWidth="2" />
-            <text x={tubeX + tubeW + 28} y={yOf(m.cm) + 4} fontSize="12.5" fontWeight="600" fill={m.c}>{m.label} {m.cm}</text>
+            <line x1={tubeX - 4} x2={tubeX + tubeW + 22} y1={yOf(m.cm)} y2={yOf(m.cm)} stroke={m.c} strokeWidth="1.5" strokeDasharray="4 3" />
+            <text x={tubeX + tubeW + 28} y={yOf(m.cm) + 4} fontSize="12" fontWeight="600" fill={m.c}>{m.label} {m.cm}</text>
           </g>
         ))}
-        <text x={tubeX + tubeW + 28} y={bottom + 4} fontSize="12" fill="var(--ink-3)">Channel bottom</text>
+        <text x={tubeX + tubeW + 28} y={bottom + 4} fontSize="12" fill="var(--text-2)">Channel bottom</text>
 
         {/* current level pill */}
         {has && (
@@ -122,8 +122,8 @@ export default function Gauge({ site, levelCm, distanceCm, state, forecast30, ri
         {/* scale ticks */}
         {[0, 10, 20, 30, 40].filter((v) => v <= max).map((v) => (
           <g key={v}>
-            <line x1={tubeX + tubeW} x2={tubeX + tubeW - 6} y1={yOf(v)} y2={yOf(v)} stroke="var(--ink)" strokeWidth="1" />
-            <text x={tubeX + tubeW - 9} y={yOf(v) - 3} textAnchor="end" fontSize="9.5" fill="var(--ink-3)">{v}</text>
+            <line x1={tubeX + tubeW} x2={tubeX + tubeW - 6} y1={yOf(v)} y2={yOf(v)} stroke="#FFFFFF" strokeOpacity="0.8" strokeWidth="1" />
+            <text x={tubeX + tubeW - 9} y={yOf(v) - 3} textAnchor="end" fontSize="10" fill="var(--text-2)">{v}</text>
           </g>
         ))}
       </svg>
