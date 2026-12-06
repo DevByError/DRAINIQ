@@ -23,6 +23,7 @@ export interface Live {
   peak_distance_cm_24h: number | null; min_distance_cm_24h: number | null; peak_level_cm_24h: number;
   avg_distance_cm_1h: number | null; peak_distance_cm_1h: number | null;
   samples_24h: number; last_reading: string;
+  drain?: { bankfull_cm: number; capacity_pct: number; flow_full_lps: number; flow_capacity_pct: number; freeboard_cm: number };
 }
 export interface Rain {
   available: boolean; source: string;
@@ -37,7 +38,7 @@ export interface Overview {
   live: Live | null; rain?: Rain; signal?: Signal;
 }
 export interface ReadingPoint {
-  t: string; level: number; level_min: number; level_max: number; distance: number | null;
+  t: string; level: number; level_min: number; level_max: number; distance: number | null; flow?: number;
 }
 export interface Readings { device: string; range: string; bucket_s: number; points: ReadingPoint[]; faults: number; total: number }
 export interface ForecastPoint { t: string; median: number; low: number; high: number }
@@ -46,6 +47,21 @@ export interface Alert {
   id: number; device_id: string; kind: "level" | "forecast" | "device"; severity: "info" | State;
   title: string; message: string; created_at: string; updated_at: string; eta_at: string | null;
   active: boolean; acknowledged: boolean; resolved_at: string | null;
+}
+export interface RegionState {
+  code: string; name: string; has_data: boolean; sites: number; sensors: number; online: number;
+  level_cm: number; state: State; risk: number; flow_lps: number; capacity_pct: number; flow_capacity_pct: number;
+  eta_danger_min: number | null; alerts_24h: number; active_alerts: number; peak_level_24h: number;
+  volume_24h_m3: number; rain_next3h_mm: number; simulated: number;
+  points: { id: string | null; name: string; region: string; lat: number; lon: number; state: State; level_cm: number | null;
+    flow_lps: number | null; risk: number; simulated: boolean }[];
+}
+export interface HourRow { t: string; level_max: number; level_avg: number; flow_avg_lps: number; volume_m3: number; alerts: number; samples: number }
+export interface Regions {
+  now: string; states: RegionState[]; hourly: Record<string, HourRow[]>;
+  totals: { states_total: number; states_monitored: number; sites: number; sensors: number; online: number; max_risk: number;
+    worst_state: string | null; flow_lps: number; alerts_24h: number; active_alerts: number; volume_24h_m3: number; simulated_sensors: number };
+  simulation: { running: boolean; scenario: string };
 }
 export interface SimStatus { running: boolean; scenario: string; extra_devices: boolean; elapsed_s: number; scenarios: Record<string, string> }
 
@@ -59,6 +75,7 @@ export const useForecast = (device: string | null | undefined) =>
   useSWR<Forecast>(device ? `/api/forecast?device=${device}` : null, fetcher, { refreshInterval: 2500 });
 export const useAlerts = () => useSWR<Alert[]>("/api/alerts?limit=30", fetcher, { refreshInterval: 3000 });
 export const useSim = () => useSWR<SimStatus>("/api/simulator", fetcher, { refreshInterval: 3000 });
+export const useRegions = (on = true) => useSWR<Regions>(on ? "/api/regions" : null, fetcher, { refreshInterval: 4000 });
 export const useNotify = () => useSWR<Record<string, boolean>>("/api/notify/status", fetcher);
 
 export async function post(url: string, body?: unknown) {

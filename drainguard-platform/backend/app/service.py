@@ -252,6 +252,7 @@ def site_overview(db: Session, site: Site, device_id: str | None = None) -> dict
         "level_cm": round(level, 2),
         "level_pct_of_danger": round(100 * level / site.thr_danger_cm, 1),
         "flow_lps": round(an.manning_flow_lps(level, site.channel_width_cm, site.channel_slope, site.manning_n), 2),
+        "drain": _drain_link(site, level),
         "rise_rate_cm_min": rate,
         "state": state,
         "risk": risk,
@@ -271,6 +272,11 @@ def site_overview(db: Session, site: Site, device_id: str | None = None) -> dict
     }
     out["rain"] = rain
     return out
+
+
+def _drain_link(site: Site, level: float) -> dict:
+    from .regions import drain_link   # local import: regions imports this module
+    return drain_link(site, level, an.manning_flow_lps(level, site.channel_width_cm, site.channel_slope, site.manning_n))
 
 
 def forecast_for(db: Session, site: Site, device_id: str) -> dict:
@@ -318,7 +324,7 @@ def _raise(db: Session, dev_id: str, kind: str, severity: str, title: str, messa
         cur.severity, cur.title, cur.message, cur.eta_at, cur.updated_at = severity, title, message, eta, now
         if escalated:
             cur.notified_severity = severity
-            _notify_async(f"[DrainGuard] {title}", f"{message}\nSite: {site.name}")
+            _notify_async(f"[DRAINIQ] {title}", f"{message}\nSite: {site.name}")
         db.commit()
         return
     alert = Alert(device_id=dev_id, kind=kind, severity=severity, title=title, message=message, eta_at=eta,
@@ -326,7 +332,7 @@ def _raise(db: Session, dev_id: str, kind: str, severity: str, title: str, messa
     db.add(alert)
     db.commit()
     if severity != "info":
-        _notify_async(f"[DrainGuard] {title}", f"{message}\nSite: {site.name}")
+        _notify_async(f"[DRAINIQ] {title}", f"{message}\nSite: {site.name}")
 
 
 def _clear(db: Session, dev_id: str, kind: str) -> None:

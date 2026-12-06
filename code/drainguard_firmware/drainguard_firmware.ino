@@ -1,5 +1,5 @@
 /*
-  DrainGuard AI - firmware
+  DRAINIQ - firmware
   - Measures distance 4 times per second (every 250 ms) and prints it for the laptop bridge:  D,23.4   (or  D,ERR)
   - The laptop replies with the dashboard's state:  S,0 normal  S,1 watch  S,2 warning  S,3 danger
     so the LEDs and buzzer always agree with the dashboard and its threshold settings.
@@ -53,7 +53,7 @@ void setup() {
   pinMode(PIN_TRIG, OUTPUT); pinMode(PIN_ECHO, INPUT); pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_RED, OUTPUT); pinMode(PIN_YELLOW, OUTPUT); pinMode(PIN_GREEN, OUTPUT);
   lcd.begin(16, 2);
-  lcd.print(F("DrainGuard AI"));
+  lcd.print(F("DRAINIQ"));
   lcd.setCursor(0, 1); lcd.print(F("Starting..."));
   delay(1200);
 }

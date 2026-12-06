@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { mutate } from "swr";
 import { Site, SimStatus, post, put } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 export default function ToolsDrawer({ site, sim, device, onClose }: { site: Site; sim: SimStatus | undefined; device: string | null; onClose: () => void }) {
+  const { t } = useI18n();
   const [form, setForm] = useState<Site>(site);
   const [scenario, setScenario] = useState("storm");
   const [extra, setExtra] = useState(false);
@@ -28,9 +30,9 @@ export default function ToolsDrawer({ site, sim, device, onClose }: { site: Site
     try {
       await put("/api/site", { ...form, id: undefined });
       mutate((k: unknown) => typeof k === "string" && k.startsWith("/api/"));
-      setMsg({ ok: true, text: "Saved. All charts and alerts now use these values." });
+      setMsg({ ok: true, text: t("t.saved") });
     } catch (e) {
-      setMsg({ ok: false, text: "Not saved. Thresholds must rise: watch < warning < danger, and all sizes must be above zero." });
+      setMsg({ ok: false, text: t("t.notSaved") });
     }
   };
   const calibrate = async () => {
@@ -39,9 +41,9 @@ export default function ToolsDrawer({ site, sim, device, onClose }: { site: Site
       const s = (await post(`/api/site/calibrate?device=${device}`)) as Site;
       setForm(s);
       mutate((k: unknown) => typeof k === "string" && k.startsWith("/api/"));
-      setMsg({ ok: true, text: `Sensor height set to ${s.mount_height_cm} cm. Recent readings were recalculated.` });
+      setMsg({ ok: true, text: t("t.cal.ok", { h: s.mount_height_cm }) });
     } catch (e) {
-      let text = "Could not calibrate.";
+      let text = t("t.cal.fail");
       try { text = JSON.parse((e as Error).message).detail ?? text; } catch { /* keep default */ }
       setMsg({ ok: false, text });
     }
@@ -52,63 +54,62 @@ export default function ToolsDrawer({ site, sim, device, onClose }: { site: Site
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-label="Tools">
+      <aside className="drawer" role="dialog" aria-label={t("t.title")}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2>Tools</h2><button className="btn small" onClick={onClose}>Close</button>
+          <h2>{t("t.title")}</h2><button className="btn small" onClick={onClose}>{t("t.close")}</button>
         </div>
 
         <div className="sep" />
-        <h2 style={{ fontSize: 17, marginTop: 14 }}>Calibrate the sensor</h2>
-        <p style={{ color: "var(--ink-2)", marginTop: 4 }}>Hold the sensor steady where it will sit, over the empty channel or tray. Press the button and the dashboard takes the distance it reads now as “zero water”.</p>
-        <div style={{ marginTop: 12 }}><button className="btn primary" onClick={calibrate} disabled={!device}>Set sensor height from current reading</button></div>
+        <h2 style={{ fontSize: 17, marginTop: 14 }}>{t("t.cal.title")}</h2>
+        <p style={{ color: "var(--ink-2)", marginTop: 4 }}>{t("t.cal.text")}</p>
+        <div style={{ marginTop: 12 }}><button className="btn primary" onClick={calibrate} disabled={!device}>{t("t.cal.button")}</button></div>
         {msg && <p className={msg.ok ? "ok-msg" : "err"}>{msg.text}</p>}
 
         <div className="sep" />
-        <h2 style={{ fontSize: 17, marginTop: 14 }}>Demo simulator</h2>
-        <p style={{ color: "var(--ink-2)", marginTop: 4 }}>Creates realistic readings without hardware. It runs through the same pipeline as the real sensor, so forecasts and alerts behave identically.</p>
+        <h2 style={{ fontSize: 17, marginTop: 14 }}>{t("t.sim.title")}</h2>
+        <p style={{ color: "var(--ink-2)", marginTop: 4 }}>{t("t.sim.text")}</p>
         <div className="field">
-          <label htmlFor="scn">Scenario</label>
+          <label htmlFor="scn">{t("t.sim.scenario")}</label>
           <select id="scn" value={scenario} onChange={(e) => setScenario(e.target.value)}>
-            {Object.entries(sim?.scenarios ?? { storm: "Steady storm", flash: "Flash flood", calm: "Dry weather" }).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.keys(sim?.scenarios ?? { storm: "", flash: "", calm: "" }).map((k) => <option key={k} value={k}>{t(`t.sim.${k}`)}</option>)}
           </select>
         </div>
         <label style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center" }}>
-          <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} /> Also add two more simulated devices
+          <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} /> {t("t.sim.extra")}
         </label>
         <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-          <button className="btn primary" onClick={simStart}>{sim?.running ? "Restart" : "Start simulator"}</button>
-          {sim?.running && <button className="btn" onClick={simStop}>Stop</button>}
+          <button className="btn primary" onClick={simStart}>{sim?.running ? t("t.sim.restart") : t("t.sim.start")}</button>
+          {sim?.running && <button className="btn" onClick={simStop}>{t("t.sim.stop")}</button>}
         </div>
-        {sim?.running && <p className="ok-msg">Running “{sim.scenario}” for {Math.floor(sim.elapsed_s / 60)} min {sim.elapsed_s % 60} s.</p>}
+        {sim?.running && <p className="ok-msg">{t("t.sim.running", { name: t(`t.sim.${sim.scenario}`), m: Math.floor(sim.elapsed_s / 60), s: sim.elapsed_s % 60 })}</p>}
 
         <div className="sep" />
-        <h2 style={{ fontSize: 17, marginTop: 14 }}>Site and channel</h2>
-        <div className="field"><label htmlFor="name">Site name</label><input id="name" value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
-        <div className="field"><label htmlFor="region">Area</label><input id="region" value={form.region} onChange={(e) => set("region", e.target.value)} /></div>
-        <div className="grid2">{num("lat", "Latitude")}{num("lon", "Longitude")}</div>
-        {num("mount_height_cm", "Sensor height above channel bottom (cm)", "Water level = this height minus the distance the sensor reads.")}
+        <h2 style={{ fontSize: 17, marginTop: 14 }}>{t("t.site.title")}</h2>
+        <div className="field"><label htmlFor="name">{t("t.site.name")}</label><input id="name" value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
+        <div className="field"><label htmlFor="region">{t("t.site.area")}</label><input id="region" value={form.region} onChange={(e) => set("region", e.target.value)} /></div>
+        <div className="grid2">{num("lat", t("t.site.lat"))}{num("lon", t("t.site.lon"))}</div>
+        {num("mount_height_cm", t("t.mount"), t("t.mount.hint"))}
         <div className="grid2">
-          {num("channel_width_cm", "Channel width (cm)")}
-          {num("channel_slope", "Channel slope", "e.g. 0.005 = 0.5%", "0.0005")}
+          {num("channel_width_cm", t("t.width"))}
+          {num("channel_slope", t("t.slope"), t("t.slope.hint"), "0.0005")}
         </div>
-        {num("manning_n", "Roughness (Manning n)", "Concrete drain ≈ 0.013, earth channel ≈ 0.025", "0.001")}
+        {num("manning_n", t("t.manning"), t("t.manning.hint"), "0.001")}
         <div className="grid2">
-          {num("thr_watch_cm", "Watch level (cm)")}
-          {num("thr_warning_cm", "Warning level (cm)")}
+          {num("thr_watch_cm", t("t.thrWatch"))}
+          {num("thr_warning_cm", t("t.thrWarning"))}
         </div>
-        {num("thr_danger_cm", "Danger level (cm)")}
+        {num("thr_danger_cm", t("t.thrDanger"))}
         <label style={{ display: "flex", gap: 10, marginTop: 18, alignItems: "flex-start", cursor: "pointer" }}>
           <input type="checkbox" checked={form.object_guard} onChange={(e) => setForm({ ...form, object_guard: e.target.checked })} style={{ marginTop: 4 }} />
           <span>
-            <b>Object protection</b> {form.object_guard ? "(on)" : "(off)"}
+            <b>{t("t.guard")}</b> {form.object_guard ? t("t.on") : t("t.off")}
             <small style={{ display: "block", color: "var(--ink-2)" }}>
-              On: a reading that changes faster than the limit below is treated as an object in front of the sensor, and alerts wait 20 seconds. Use it for a real drain.
-              Off: any speed counts as water and alerts react at once. Use it for a fast demo.
+              {t("t.guard.text")}
             </small>
           </span>
         </label>
-        {form.object_guard && num("max_rise_cm_min", "Fastest believable level change (cm per minute)", "Real drains: about 5. Small demo container: about 25.")}
-        <div style={{ marginTop: 16 }}><button className="btn primary" onClick={save}>Save settings</button></div>
+        {form.object_guard && num("max_rise_cm_min", t("t.maxRise"), t("t.maxRise.hint"))}
+        <div style={{ marginTop: 16 }}><button className="btn primary" onClick={save}>{t("t.save")}</button></div>
         {msg && <p className={msg.ok ? "ok-msg" : "err"}>{msg.text}</p>}
       </aside>
     </>

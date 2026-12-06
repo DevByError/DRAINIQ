@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import analytics as an
-from . import config, notify, service, simulator
+from . import config, notify, regions, service, simulator
 from .db import Base, SessionLocal, engine, get_db
 from .models import Alert, Device, Reading, Site, utcnow
 
@@ -44,7 +44,7 @@ async def lifespan(app: FastAPI):
     simulator.stop()
 
 
-app = FastAPI(title="DrainGuard AI API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="DRAINIQ API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 
@@ -104,6 +104,7 @@ def readings(device: str, range: str = "30m", db: Session = Depends(get_db)):
     if range not in RANGES:
         raise HTTPException(400, f"range must be one of {list(RANGES)}")
     minutes = RANGES[range]
+    site = service.get_site(db)
     now = utcnow()
     rows = db.execute(
         select(Reading.ts, Reading.smooth_cm, Reading.distance_cm, Reading.flag)
@@ -120,10 +121,17 @@ def readings(device: str, range: str = "30m", db: Session = Depends(get_db)):
         points.append({
             "t": service.iso(datetime.utcfromtimestamp(b["t"])),
             "level": round(b["mean"], 2), "level_min": round(b["min"], 2), "level_max": round(b["max"], 2),
+            "flow": round(an.manning_flow_lps(b["mean"], site.channel_width_cm, site.channel_slope, site.manning_n), 2),
             "distance": None,
         })
     return {"device": device, "range": range, "bucket_s": bucket, "points": points,
             "faults": sum(1 for r in rows if r.flag != "ok"), "total": len(rows)}
+
+
+@app.get("/api/regions")
+def regions_summary(db: Session = Depends(get_db)):
+    """Malaysia view: one row per state. States without a DRAINIQ site are all zeros."""
+    return regions.summary(db)
 
 
 @app.get("/api/forecast")
@@ -201,7 +209,7 @@ def notify_status():
 
 @app.post("/api/notify/test")
 def notify_test():
-    return notify.send_all("[DrainGuard] Test alert", "This is a test message from the DrainGuard AI dashboard.")
+    return notify.send_all("[DRAINIQ] Test alert", "This is a test message from the DRAINIQ dashboard.")
 
 
 @app.get("/api/simulator")

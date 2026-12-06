@@ -1,7 +1,7 @@
 # Commits the current work, removes Claude co-author lines from the history, and pushes.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File drainguard-platform\deploy\publish.ps1
 param([string]$Message = "Update DrainGuard")
-Set-Location (git rev-parse --show-toplevel)
+Set-Location (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)   # repo root (E:\GTA6), wherever you run it from
 $staged = git status --porcelain | Select-String -Pattern '(^|/)\.env$|\.db$'
 if ($staged) { Write-Host "STOP: a .env or .db file would be committed:" $staged; exit 1 }
 git add -A

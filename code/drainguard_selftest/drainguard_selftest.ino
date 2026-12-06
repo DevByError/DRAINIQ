@@ -1,5 +1,5 @@
 /*
-  DrainGuard AI - hardware self-test
+  DRAINIQ - hardware self-test
   Checks that every part on the breadboard is present and working.
   Open Serial Monitor at 9600 baud. Results also show on the LCD.
 
@@ -41,11 +41,11 @@ void setup() {
   pinMode(PIN_TRIG, OUTPUT); pinMode(PIN_ECHO, INPUT); pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_RED, OUTPUT); pinMode(PIN_YELLOW, OUTPUT); pinMode(PIN_GREEN, OUTPUT);
 
-  Serial.println(F("=== DrainGuard self-test ==="));
+  Serial.println(F("=== DRAINIQ self-test ==="));
 
   // 1) LCD - if you can read this, RS/E/D4-D7/power/contrast are all fine.
   lcd.begin(16, 2);
-  show("DrainGuard AI", "Self-test start");
+  show("DRAINIQ", "Self-test start");
   Serial.println(F("[1] LCD: text sent. If the screen is blank or shows blocks, turn the pot / check LCD wires."));
   delay(1500);
 

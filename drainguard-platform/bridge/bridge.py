@@ -1,4 +1,4 @@
-"""DrainGuard laptop bridge: Arduino (USB serial) -> DrainGuard server (HTTPS).
+"""DRAINIQ laptop bridge: Arduino (USB serial) -> DRAINIQ server (HTTPS).
 
 The Arduino prints one line per reading, e.g.   D,23.4     (distance in cm)
 or    D,ERR     when the sensor got no echo. This script forwards each reading and sends the

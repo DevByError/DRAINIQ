@@ -1,4 +1,4 @@
-# DrainGuard AI platform
+# DRAINIQ platform
 
 Live flood monitoring: Arduino sensor -> laptop bridge -> FastAPI + MySQL -> Next.js dashboard
 (live level, estimated flow, forecast with time-to-threshold, rain outlook, device health, alerts).
